@@ -95,29 +95,54 @@ class NimbleBluetoothServerCallback : public NimBLEServerCallbacks
 
 #if HAS_SCREEN // Todo: migrate this display code back into Screen class, and observe bluetoothStatus
         screen->startAlert([passkey](OLEDDisplay *display, OLEDDisplayUiState *state, int16_t x, int16_t y) -> void {
-            char btPIN[16] = "888888";
-            snprintf(btPIN, sizeof(btPIN), "%06u", passkey);
-            int x_offset = display->width() / 2;
-            int y_offset = display->height() <= 80 ? 0 : 32;
-            display->setTextAlignment(TEXT_ALIGN_CENTER);
-            display->setFont(FONT_MEDIUM);
-            display->drawString(x_offset + x, y_offset + y, "Bluetooth");
+            #ifdef USE_SSD1306_64_32
+                        char btPIN[16] = "888888";
+                        snprintf(btPIN, sizeof(btPIN), "%06u", passkey);
+                        int x_offset = display->width() / 2;
+                        int y_offset = display->height() <= 32 ? 0 : 16;
+                        display->setTextAlignment(TEXT_ALIGN_CENTER);
+                        display->setFont(FONT_SMALL);
 
-            display->setFont(FONT_SMALL);
-            y_offset = display->height() == 64 ? y_offset + FONT_HEIGHT_MEDIUM - 4 : y_offset + FONT_HEIGHT_MEDIUM + 5;
-            display->drawString(x_offset + x, y_offset + y, "Enter this code");
+                        display->drawString(x_offset + x, y_offset + y, "Bluetooth code:");
 
-            display->setFont(FONT_LARGE);
-            String displayPin(btPIN);
-            String pin = displayPin.substring(0, 3) + " " + displayPin.substring(3, 6);
-            y_offset = display->height() == 64 ? y_offset + FONT_HEIGHT_SMALL - 5 : y_offset + FONT_HEIGHT_SMALL + 5;
-            display->drawString(x_offset + x, y_offset + y, pin);
+                        display->setFont(FONT_SMALL);
+                        String displayPin(btPIN);
+                        String pin = displayPin.substring(0, 3) + " " + displayPin.substring(3, 6);
+                        y_offset += FONT_HEIGHT_SMALL - 5;
 
-            display->setFont(FONT_SMALL);
-            String deviceName = "Name: ";
-            deviceName.concat(getDeviceName());
-            y_offset = display->height() == 64 ? y_offset + FONT_HEIGHT_LARGE - 6 : y_offset + FONT_HEIGHT_LARGE + 5;
-            display->drawString(x_offset + x, y_offset + y, deviceName);
+                        display->drawString(x_offset + x, y_offset + y, pin);
+
+                        display->setFont(FONT_SMALL);
+                        String deviceName = "ID: ";
+                        deviceName.concat(getDeviceName());
+                        y_offset += FONT_HEIGHT_SMALL - 5;
+
+                        display->drawString(x_offset + x, y_offset + y, deviceName);
+            #else
+                        char btPIN[16] = "888888";
+                        snprintf(btPIN, sizeof(btPIN), "%06u", passkey);
+                        int x_offset = display->width() / 2;
+                        int y_offset = display->height() <= 80 ? 0 : 32;
+                        display->setTextAlignment(TEXT_ALIGN_CENTER);
+                        display->setFont(FONT_MEDIUM);
+                        display->drawString(x_offset + x, y_offset + y, "Bluetooth");
+
+                        display->setFont(FONT_SMALL);
+                        y_offset = display->height() == 64 ? y_offset + FONT_HEIGHT_MEDIUM - 4 : y_offset + FONT_HEIGHT_MEDIUM + 5;
+                        display->drawString(x_offset + x, y_offset + y, "Enter this code");
+
+                        display->setFont(FONT_LARGE);
+                        String displayPin(btPIN);
+                        String pin = displayPin.substring(0, 3) + " " + displayPin.substring(3, 6);
+                        y_offset = display->height() == 64 ? y_offset + FONT_HEIGHT_SMALL - 5 : y_offset + FONT_HEIGHT_SMALL + 5;
+                        display->drawString(x_offset + x, y_offset + y, pin);
+
+                        display->setFont(FONT_SMALL);
+                        String deviceName = "Name: ";
+                        deviceName.concat(getDeviceName());
+                        y_offset = display->height() == 64 ? y_offset + FONT_HEIGHT_LARGE - 6 : y_offset + FONT_HEIGHT_LARGE + 5;
+                        display->drawString(x_offset + x, y_offset + y, deviceName);
+            #endif
         });
 #endif
         passkeyShowing = true;

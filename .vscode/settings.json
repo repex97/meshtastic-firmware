@@ -10,5 +10,11 @@
   },
   "[powershell]": {
     "editor.defaultFormatter": "ms-vscode.powershell"
+  },
+  "files.associations": {
+    "utility": "cpp",
+    "thread": "cpp",
+    "stdexcept": "cpp",
+    "string": "cpp"
   }
 }

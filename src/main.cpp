@@ -804,6 +804,12 @@ void setup()
     screen_model = meshtastic_Config_DisplayConfig_OledType_OLED_SH1107; // keep dimension of 128x64
 #endif
 
+#if defined(USE_SSD1306_64_32)
+    // WSL V3 small OLED (64x32)
+    screen_model = meshtastic_Config_DisplayConfig_OledType_OLED_SSD1306; // SSD1306 driver
+    screen_geometry = GEOMETRY_64_32;  // force the correct 64x32 geometry
+#endif
+
 #if !MESHTASTIC_EXCLUDE_I2C
 #if !defined(ARCH_STM32WL)
     if (acc_info.type != ScanI2C::DeviceType::NONE) {

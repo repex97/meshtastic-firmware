@@ -149,21 +149,27 @@ static bool haveGlyphs(const char *str)
 }
 
 /**
- * Draw the icon with extra info printed around the corners
+ * Draw the icon centered on a 64x32 display
  */
 static void drawIconScreen(const char *upperMsg, OLEDDisplay *display, OLEDDisplayUiState *state, int16_t x, int16_t y)
 {
-    // draw an xbm image.
-    // Please note that everything that should be transitioned
-    // needs to be drawn relative to x and y
+#ifdef USE_SSD1306_64_32
+    // Draw the logo centered on the 64x32 display
+    display->drawXbm(x + (SCREEN_WIDTH - icon_width) / 2,
+                     y + (SCREEN_HEIGHT - icon_height) / 2,
+                     icon_width, icon_height, icon_bits);
 
-    // draw centered icon left to right and centered above the one line of app text
-    display->drawXbm(x + (SCREEN_WIDTH - icon_width) / 2, y + (SCREEN_HEIGHT - FONT_HEIGHT_MEDIUM - icon_height) / 2 + 2,
+    // Force display update to ensure the logo is shown
+    screen->forceDisplay();
+#else
+    // Fallback to the old method for other configurations
+    display->drawXbm(x + (SCREEN_WIDTH - icon_width) / 2,
+                     y + (SCREEN_HEIGHT - FONT_HEIGHT_MEDIUM - icon_height) / 2 + 2,
                      icon_width, icon_height, icon_bits);
 
     display->setFont(FONT_MEDIUM);
     display->setTextAlignment(TEXT_ALIGN_LEFT);
-    const char *title = "meshtastic.org";
+    const char *title = "Meshtastic";
     display->drawString(x + getStringCenteredX(title), y + SCREEN_HEIGHT - FONT_HEIGHT_MEDIUM, title);
     display->setFont(FONT_SMALL);
 
@@ -171,7 +177,7 @@ static void drawIconScreen(const char *upperMsg, OLEDDisplay *display, OLEDDispl
     if (upperMsg)
         display->drawString(x + 0, y + 0, upperMsg);
 
-    // Draw version and short name in upper right
+    // Draw version and shortname in upper right
     char buf[25];
     snprintf(buf, sizeof(buf), "%s\n%s", xstr(APP_VERSION_SHORT), haveGlyphs(owner.short_name) ? owner.short_name : "");
 
@@ -180,6 +186,7 @@ static void drawIconScreen(const char *upperMsg, OLEDDisplay *display, OLEDDispl
     screen->forceDisplay();
 
     display->setTextAlignment(TEXT_ALIGN_LEFT); // Restore left align, just to be kind to any other unsuspecting code
+#endif
 }
 
 #ifdef USERPREFS_OEM_TEXT
@@ -234,10 +241,17 @@ static void drawOEMBootScreen(OLEDDisplay *display, OLEDDisplayUiState *state, i
 
 void Screen::drawFrameText(OLEDDisplay *display, OLEDDisplayUiState *state, int16_t x, int16_t y, const char *message)
 {
+#ifdef USE_SSD1306_64_32
+    uint16_t x_offset = display->width() / 2;
+    display->setTextAlignment(TEXT_ALIGN_CENTER);
+    display->setFont(FONT_SMALL);
+    display->drawString(x_offset + x, 16 + y, message);
+#else
     uint16_t x_offset = display->width() / 2;
     display->setTextAlignment(TEXT_ALIGN_CENTER);
     display->setFont(FONT_MEDIUM);
     display->drawString(x_offset + x, 26 + y, message);
+#endif
 }
 
 // Used on boot when a certificate is being created
@@ -263,6 +277,11 @@ static void drawSSLScreen(OLEDDisplay *display, OLEDDisplayUiState *state, int16
 // Used when booting without a region set
 static void drawWelcomeScreen(OLEDDisplay *display, OLEDDisplayUiState *state, int16_t x, int16_t y)
 {
+#ifdef USE_SSD1306_64_32
+    display->drawString(x, y, "Set region with");
+    display->drawString(x, y + FONT_HEIGHT_SMALL - 3, "Meshtastic app.");
+#else
+
     display->setFont(FONT_SMALL);
     display->setTextAlignment(TEXT_ALIGN_CENTER);
     display->drawString(64 + x, y, "//\\ E S H T /\\ S T / C");
@@ -278,6 +297,7 @@ static void drawWelcomeScreen(OLEDDisplay *display, OLEDDisplayUiState *state, i
         display->drawString(x, y + FONT_HEIGHT_SMALL * 3 - 3, "for more information.");
         display->drawString(x, y + FONT_HEIGHT_SMALL * 4 - 3, "");
     }
+#endif
 
 #ifdef ARCH_ESP32
     yield();
@@ -508,10 +528,8 @@ void Screen::drawDigitalClockFrame(OLEDDisplay *display, OLEDDisplayUiState *sta
 
         int hour = hms / SEC_PER_HOUR;
         int minute = (hms % SEC_PER_HOUR) / SEC_PER_MIN;
-        int second = (hms % SEC_PER_HOUR) % SEC_PER_MIN; // or hms % SEC_PER_MIN
 
         hour = hour > 12 ? hour - 12 : hour;
-
         if (hour == 0) {
             hour = 12;
         }
@@ -523,9 +541,6 @@ void Screen::drawDigitalClockFrame(OLEDDisplay *display, OLEDDisplayUiState *sta
         String minuteString = minute < 10 ? "0" + String(minute) : String(minute);
 
         String timeString = hourString + ":" + minuteString;
-
-        // seconds string
-        String secondString = second < 10 ? "0" + String(second) : String(second);
 
         float scale = 1.5;
 
@@ -573,11 +588,6 @@ void Screen::drawDigitalClockFrame(OLEDDisplay *display, OLEDDisplayUiState *sta
 
             hourMinuteTextX += 5;
         }
-
-        // draw seconds string
-        display->setFont(FONT_MEDIUM);
-        display->drawString(startingHourMinuteTextX + timeStringWidth + 4,
-                            (display->getHeight() - hourMinuteTextY) - FONT_HEIGHT_MEDIUM + 6, secondString);
     }
 }
 
@@ -1406,6 +1416,22 @@ uint16_t Screen::getCompassDiam(uint32_t displayWidth, uint32_t displayHeight)
 
 static void drawNodeInfo(OLEDDisplay *display, OLEDDisplayUiState *state, int16_t x, int16_t y)
 {
+#ifdef USE_SSD1306_64_32
+    // Adjust layout for small screens
+    int16_t compassX = x + SCREEN_WIDTH / 2;
+    int16_t compassY = y + SCREEN_HEIGHT / 2;
+    uint16_t compassDiam = SCREEN_WIDTH - 10;
+
+    display->setFont(FONT_SMALL);
+    display->setTextAlignment(TEXT_ALIGN_CENTER);
+
+    display->drawString(compassX, y, "Node Info");
+    display->drawCircle(compassX, compassY, compassDiam / 2);
+
+    // Simplified node info for small screens
+    display->drawString(compassX, compassY - 10, "Small Screen");
+    display->drawString(compassX, compassY + 10, "Adjust Layout");
+#else
     // We only advance our nodeIndex if the frame # has changed - because
     // drawNodeInfo will be called repeatedly while the frame is shown
     if (state->currentFrame != prevFrame) {
@@ -1521,6 +1547,7 @@ static void drawNodeInfo(OLEDDisplay *display, OLEDDisplayUiState *state, int16_
     }
     // Must be after distStr is populated
     screen->drawColumns(display, x, y, fields);
+#endif
 }
 
 #if defined(ESP_PLATFORM) && defined(USE_ST7789)
@@ -2463,24 +2490,36 @@ void DebugInfo::drawFrame(OLEDDisplay *display, OLEDDisplayUiState *state, int16
     // Display power status
     if (powerStatus->getHasBattery()) {
         if (config.display.displaymode == meshtastic_Config_DisplayConfig_DisplayMode_DEFAULT) {
-            drawBattery(display, x, y + 2, imgBattery, powerStatus);
+            #ifdef USE_SSD1306_64_32
+                drawBattery(display, x + 6, y + 2, imgBattery, powerStatus);
+            #else
+                drawBattery(display, x, y + 2, imgBattery, powerStatus);
+            #endif
         } else {
             drawBattery(display, x + 1, y + 3, imgBattery, powerStatus);
         }
     } else if (powerStatus->knowsUSB()) {
         if (config.display.displaymode == meshtastic_Config_DisplayConfig_DisplayMode_DEFAULT) {
-            display->drawFastImage(x, y + 2, 16, 8, powerStatus->getHasUSB() ? imgUSB : imgPower);
+            #ifdef USE_SSD1306_64_32
+                display->drawFastImage(x + 6, y + 2, 16, 8, powerStatus->getHasUSB() ? imgUSB : imgPower);
+            #else
+                display->drawFastImage(x, y + 2, 16, 8, powerStatus->getHasUSB() ? imgUSB : imgPower);
+            #endif
         } else {
             display->drawFastImage(x + 1, y + 3, 16, 8, powerStatus->getHasUSB() ? imgUSB : imgPower);
         }
     }
     // Display nodes status
     if (config.display.displaymode == meshtastic_Config_DisplayConfig_DisplayMode_DEFAULT) {
+        #ifdef USE_SSD1306_64_32
+        drawNodes(display, x + (SCREEN_WIDTH * 0.4), y + 2, nodeStatus);
+        #else
         drawNodes(display, x + (SCREEN_WIDTH * 0.25), y + 2, nodeStatus);
+        #endif
     } else {
         drawNodes(display, x + (SCREEN_WIDTH * 0.25), y + 3, nodeStatus);
     }
-#if HAS_GPS
+#if HAS_GPS && !defined(USE_SSD1306_64_32)
     // Display GPS status
     if (config.position.gps_mode != meshtastic_Config_PositionConfig_GpsMode_ENABLED) {
         drawGPSpowerstat(display, x, y + 2, gpsStatus);
@@ -2492,10 +2531,18 @@ void DebugInfo::drawFrame(OLEDDisplay *display, OLEDDisplayUiState *state, int16
         }
     }
 #endif
+
+#ifdef USE_SSD1306_64_32
+    display->setColor(WHITE);
+    // Draw the channel name
+    display->drawString(x + 6, y + FONT_HEIGHT_SMALL - 3, channelStr);
+    // Draw our hardware ID to assist with bluetooth pairing. Either prefix with Info or S&F Logo
+#else
     display->setColor(WHITE);
     // Draw the channel name
     display->drawString(x, y + FONT_HEIGHT_SMALL, channelStr);
     // Draw our hardware ID to assist with bluetooth pairing. Either prefix with Info or S&F Logo
+
     if (moduleConfig.store_forward.enabled) {
 #ifdef ARCH_ESP32
         if (!Throttle::isWithinTimespanMs(storeForwardModule->lastHeartbeat,
@@ -2506,7 +2553,7 @@ void DebugInfo::drawFrame(OLEDDisplay *display, OLEDDisplayUiState *state, int16
             display->drawFastImage(x + SCREEN_WIDTH - 14 - display->getStringWidth(ourId), y + 3 + FONT_HEIGHT_SMALL, 12, 8,
                                    imgQuestionL1);
             display->drawFastImage(x + SCREEN_WIDTH - 14 - display->getStringWidth(ourId), y + 11 + FONT_HEIGHT_SMALL, 12, 8,
-                                   imgQuestionL2);
+                                   imgQuestionL2);                     imgQuestion);
 #else
             display->drawFastImage(x + SCREEN_WIDTH - 10 - display->getStringWidth(ourId), y + 2 + FONT_HEIGHT_SMALL, 8, 8,
                                    imgQuestion);
@@ -2540,6 +2587,7 @@ void DebugInfo::drawFrame(OLEDDisplay *display, OLEDDisplayUiState *state, int16
     }
 
     display->drawString(x + SCREEN_WIDTH - display->getStringWidth(ourId), y + FONT_HEIGHT_SMALL, ourId);
+#endif // USE_SSD1306_64_32
 
     // Draw any log messages
     display->drawLogBuffer(x, y + (FONT_HEIGHT_SMALL * 2));

@@ -114,7 +114,7 @@
 #define HW_VENDOR meshtastic_HardwareModel_HELTEC_HRU_3601
 #elif defined(HELTEC_V3)
 #define HW_VENDOR meshtastic_HardwareModel_HELTEC_V3
-#elif defined(HELTEC_WSL_V3)
+#elif defined(HELTEC_WSL_V3) || defined(HELTEC_WS_V3)
 #define HW_VENDOR meshtastic_HardwareModel_HELTEC_WSL_V3
 #elif defined(HELTEC_WIRELESS_TRACKER)
 #ifdef HELTEC_TRACKER_V1_0
