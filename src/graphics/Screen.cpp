@@ -1416,22 +1416,6 @@ uint16_t Screen::getCompassDiam(uint32_t displayWidth, uint32_t displayHeight)
 
 static void drawNodeInfo(OLEDDisplay *display, OLEDDisplayUiState *state, int16_t x, int16_t y)
 {
-#ifdef USE_SSD1306_64_32
-    // Adjust layout for small screens
-    int16_t compassX = x + SCREEN_WIDTH / 2;
-    int16_t compassY = y + SCREEN_HEIGHT / 2;
-    uint16_t compassDiam = SCREEN_WIDTH - 10;
-
-    display->setFont(FONT_SMALL);
-    display->setTextAlignment(TEXT_ALIGN_CENTER);
-
-    display->drawString(compassX, y, "Node Info");
-    display->drawCircle(compassX, compassY, compassDiam / 2);
-
-    // Simplified node info for small screens
-    display->drawString(compassX, compassY - 10, "Small Screen");
-    display->drawString(compassX, compassY + 10, "Adjust Layout");
-#else
     // We only advance our nodeIndex if the frame # has changed - because
     // drawNodeInfo will be called repeatedly while the frame is shown
     if (state->currentFrame != prevFrame) {
@@ -1547,7 +1531,6 @@ static void drawNodeInfo(OLEDDisplay *display, OLEDDisplayUiState *state, int16_
     }
     // Must be after distStr is populated
     screen->drawColumns(display, x, y, fields);
-#endif
 }
 
 #if defined(ESP_PLATFORM) && defined(USE_ST7789)
@@ -2698,12 +2681,16 @@ void DebugInfo::drawFrameSettings(OLEDDisplay *display, OLEDDisplayUiState *stat
 
     char batStr[20];
     if (powerStatus->getHasBattery()) {
+#ifdef USE_SSD1306_64_32
+        snprintf(batStr, sizeof(batStr), "B %3d%% %c%c", powerStatus->getBatteryChargePercent(),
+                 powerStatus->getIsCharging() ? '+' : ' ', powerStatus->getHasUSB() ? 'U' : ' ');
+#else
         int batV = powerStatus->getBatteryVoltageMv() / 1000;
         int batCv = (powerStatus->getBatteryVoltageMv() % 1000) / 10;
-
+                
         snprintf(batStr, sizeof(batStr), "B %01d.%02dV %3d%% %c%c", batV, batCv, powerStatus->getBatteryChargePercent(),
                  powerStatus->getIsCharging() ? '+' : ' ', powerStatus->getHasUSB() ? 'U' : ' ');
-
+#endif
         // Line 1
         display->drawString(x, y, batStr);
         if (config.display.heading_bold)
@@ -2779,6 +2766,7 @@ void DebugInfo::drawFrameSettings(OLEDDisplay *display, OLEDDisplayUiState *stat
     // Line 2
     display->drawString(x, y + FONT_HEIGHT_SMALL * 1, analogClock.c_str());
 
+#ifndef USE_SSD1306_64_32
     // Display Channel Utilization
     char chUtil[13];
     snprintf(chUtil, sizeof(chUtil), "ChUtil %2.0f%%", airTime->channelUtilizationPercent());
@@ -2796,6 +2784,7 @@ void DebugInfo::drawFrameSettings(OLEDDisplay *display, OLEDDisplayUiState *stat
     } else {
         drawGPSpowerstat(display, x, y + FONT_HEIGHT_SMALL * 2, gpsStatus);
     }
+#endif
 #endif
 /* Display a heartbeat pixel that blinks every time the frame is redrawn */
 #ifdef SHOW_REDRAWS
