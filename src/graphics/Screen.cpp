@@ -1445,6 +1445,7 @@ static void drawNodeInfo(OLEDDisplay *display, OLEDDisplayUiState *state, int16_
 
     static char signalStr[20];
 
+#ifndef USE_SSD1306_64_32
     // section here to choose whether to display hops away rather than signal strength if more than 0 hops away.
     if (node->hops_away > 0) {
         snprintf(signalStr, sizeof(signalStr), "Hops Away: %d", node->hops_away);
@@ -1461,8 +1462,8 @@ static void drawNodeInfo(OLEDDisplay *display, OLEDDisplayUiState *state, int16_
     } else {
         strncpy(distStr, "? km ?°", sizeof(distStr));
     }
+
     meshtastic_NodeInfoLite *ourNode = nodeDB->getMeshNode(nodeDB->getNodeNum());
-    const char *fields[] = {username, lastStr, signalStr, distStr, NULL};
     int16_t compassX = 0, compassY = 0;
     uint16_t compassDiam = Screen::getCompassDiam(SCREEN_WIDTH, SCREEN_HEIGHT);
 
@@ -1525,6 +1526,14 @@ static void drawNodeInfo(OLEDDisplay *display, OLEDDisplayUiState *state, int16_
         display->drawString(compassX - FONT_HEIGHT_SMALL / 4, compassY - FONT_HEIGHT_SMALL / 2, "?");
     }
     display->drawCircle(compassX, compassY, compassDiam / 2);
+#else
+    snprintf(signalStr, sizeof(signalStr), "S%d%%", clamp((int)((node->snr + 10) * 5), 0, 100));
+
+    static char lastStr[1] = "";
+    static char distStr[1] = "";
+#endif
+
+    const char *fields[] = {username, lastStr, signalStr, distStr, NULL};
 
     if (config.display.displaymode == meshtastic_Config_DisplayConfig_DisplayMode_INVERTED) {
         display->setColor(BLACK);
@@ -2764,9 +2773,9 @@ void DebugInfo::drawFrameSettings(OLEDDisplay *display, OLEDDisplayUiState *stat
     }
 
     // Line 2
+#ifndef USE_SSD1306_64_32
     display->drawString(x, y + FONT_HEIGHT_SMALL * 1, analogClock.c_str());
 
-#ifndef USE_SSD1306_64_32
     // Display Channel Utilization
     char chUtil[13];
     snprintf(chUtil, sizeof(chUtil), "ChUtil %2.0f%%", airTime->channelUtilizationPercent());
@@ -2785,6 +2794,8 @@ void DebugInfo::drawFrameSettings(OLEDDisplay *display, OLEDDisplayUiState *stat
         drawGPSpowerstat(display, x, y + FONT_HEIGHT_SMALL * 2, gpsStatus);
     }
 #endif
+#else
+    display->drawString(x, y + FONT_HEIGHT_SMALL * 1 - 3, analogClock.c_str());
 #endif
 /* Display a heartbeat pixel that blinks every time the frame is redrawn */
 #ifdef SHOW_REDRAWS
